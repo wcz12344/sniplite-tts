@@ -41,6 +41,12 @@
 
 ## Download
 
+### sniplite-tts (this fork)
+
+Windows builds of **sniplite-tts** are published on [this fork's Releases](https://github.com/wcz12344/sniplite-tts/releases/latest): `sniplite.exe` (single executable) and `sniplite-tts-edge.zip` (ready-to-run package with the Edge read-aloud runtime and the OCR module). Free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org); see the [code signing policy](docs/CODE_SIGNING.md).
+
+### Upstream sniplite
+
 Get the latest installer from [Releases](https://github.com/MrTangLuyao/sniplite/releases/latest).
 
 The standard portable is `sniplite_<version>_portable_x64.exe`. For offline text recognition, run `sniplite_<version>_portable_with_OCR_x64.exe` from a writable folder. It creates the `ocr/` folder on first use. You can also extract the EXE with 7-Zip and run the `sniplite.exe` inside.
