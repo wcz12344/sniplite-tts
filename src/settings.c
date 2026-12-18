@@ -925,6 +925,32 @@ static void page_command(HWND page, int id, int code, HWND ctl)
         }
         return;
     }
+    /* Read-aloud voice: a combo whose item is the voice id itself. */
+    if (id == IDC_TTS_VOICE || id == IDC_TTS_RATE) {
+        bool committed = code == CBN_SELENDOK || (code == CBN_SELCHANGE && !SendMessageW(ctl, CB_GETDROPPEDSTATE, 0, 0));
+        if (!committed)
+            return;
+        int i = (int)SendMessageW(ctl, CB_GETCURSEL, 0, 0);
+        if (i < 0)
+            return;
+        if (id == IDC_TTS_RATE) {
+            WCHAR sel[TTS_RATE_CAP];
+            if (SendDlgItemMessageW(page, IDC_TTS_RATE, CB_GETLBTEXT, i, (LPARAM)sel) < 0)
+                return;
+            if (!lstrcmpW(sel, S.cfg.tts_rate))
+                return;
+            lstrcpynW(S.cfg.tts_rate, sel, COUNTOF(S.cfg.tts_rate));
+        } else {
+            WCHAR sel[TTS_VOICE_CAP];
+            if (SendDlgItemMessageW(page, IDC_TTS_VOICE, CB_GETLBTEXT, i, (LPARAM)sel) < 0)
+                return;
+            if (!lstrcmpW(sel, S.cfg.tts_voice))
+                return;
+            lstrcpynW(S.cfg.tts_voice, sel, COUNTOF(S.cfg.tts_voice));
+        }
+        apply();
+        return;
+    }
     int *choice = id == IDC_THEME            ? &S.cfg.theme
                   : id == IDC_DETECT         ? &S.cfg.detect
                   : id == IDC_NAME           ? &S.cfg.name
@@ -989,6 +1015,10 @@ static void page_command(HWND page, int id, int code, HWND ctl)
     if (code != BN_CLICKED)
         return;
     switch (id) {
+    case IDC_TTS_PUNCT:
+        S.cfg.tts_punct = IsDlgButtonChecked(page, id) == BST_CHECKED;
+        apply();
+        break;
     case PREF_REC_BORDER:
         S.cfg.rec_border = IsDlgButtonChecked(page, id) == BST_CHECKED;
         apply();
@@ -1794,6 +1824,33 @@ static void populate_page(int i)
         break;
     case PG_OCR:
         SendDlgItemMessageW(p, IDC_O_BAR, PBM_SETRANGE, 0, MAKELPARAM(0, 100));
+        /* Read-aloud voice and speed. Presets first, then the current value so
+         * a voice typed into sniplite.ini is preserved in the list. */
+        {
+            HWND voice = GetDlgItem(p, IDC_TTS_VOICE);
+            bool found = false;
+            for (int k = 0; k < kTtsVoiceCount; k++) {
+                SendDlgItemMessageW(p, IDC_TTS_VOICE, CB_ADDSTRING, 0, (LPARAM)kTtsVoices[k]);
+                if (!lstrcmpW(kTtsVoices[k], S.cfg.tts_voice))
+                    found = true;
+            }
+            if (!found && S.cfg.tts_voice[0])
+                SendDlgItemMessageW(p, IDC_TTS_VOICE, CB_ADDSTRING, 0, (LPARAM)S.cfg.tts_voice);
+            int vi = found ? 0 : kTtsVoiceCount;
+            for (int k = 0; k < kTtsVoiceCount; k++)
+                if (!lstrcmpW(kTtsVoices[k], S.cfg.tts_voice)) { vi = k; break; }
+            SendDlgItemMessageW(p, IDC_TTS_VOICE, CB_SETCURSEL, vi, 0);
+            for (int k = 0; k < TTS_RATE_COUNT; k++)
+                SendDlgItemMessageW(p, IDC_TTS_RATE, CB_ADDSTRING, 0, (LPARAM)kTtsRates[k]);
+            {
+                int ri = 2; /* +0% */
+                for (int k = 0; k < TTS_RATE_COUNT; k++)
+                    if (!lstrcmpW(kTtsRates[k], S.cfg.tts_rate)) { ri = k; break; }
+                SendDlgItemMessageW(p, IDC_TTS_RATE, CB_SETCURSEL, ri, 0);
+            }
+            CheckDlgButton(p, IDC_TTS_PUNCT, S.cfg.tts_punct);
+            (void)voice;
+        }
         ocr_show();
         break;
     }

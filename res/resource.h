@@ -97,6 +97,9 @@
 #define IDC_O_REMOVE 189
 #define IDC_O_BAR 190
 #define IDC_O_STATUS 191
+#define IDC_TTS_VOICE 257
+#define IDC_TTS_RATE 258
+#define IDC_TTS_PUNCT 259
 
 /* preferences, more: ids that are free between the pages above and the installer */
 #define IDC_PIN_TOP 192

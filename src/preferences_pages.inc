@@ -6,7 +6,8 @@ enum {
     P_LABEL = 3800,
     P_GLOBAL_LABEL = 3900,
     P_SAVE_LABEL = 3930,
-    P_FORMAT_LABEL = 3940, P_FPS_LABEL
+    P_FORMAT_LABEL = 3940, P_FPS_LABEL,
+    P_TTS_VOICE_LABEL = 3960, P_TTS_RATE_LABEL
 };
 enum { ROW_TITLE, ROW_HEAD, ROW_TEXT, ROW_ACTION, ROW_CHECK, ROW_RADIO, ROW_EDIT, ROW_COMBO, ROW_KEY, ROW_PROGRESS };
 _Static_assert(P_GLOBAL_LABEL + HK_COUNT < P_SAVE_LABEL, "global shortcut label IDs");
@@ -339,6 +340,11 @@ static int compose_page(int which, int width, bool create)
         break;
     case PG_OCR:
         full_help(f, IDC_O_STATE, ROW_TEXT, S.ocr_state, 28, SNIPLITE_PORTABLE ? S_P_OCR_PORTABLE : S_O_HINT);
+        head(f, T(P_TTS_HEAD));
+        pair(f, P_TTS_VOICE_LABEL, T(P_TTS_VOICE), IDC_TTS_VOICE, ROW_COMBO, NULL);
+        pair(f, P_TTS_RATE_LABEL, T(P_TTS_RATE), IDC_TTS_RATE, ROW_COMBO, NULL);
+        full(f, IDC_TTS_PUNCT, ROW_CHECK, T(P_TTS_PUNCT), 26);
+        full(f, 0, ROW_TEXT, T(P_TTS_HINT), 40);
         if (SNIPLITE_PORTABLE) {
             break;
         }

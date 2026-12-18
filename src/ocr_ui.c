@@ -32,6 +32,7 @@
 #include "ov_rot.h"
 #include "settings.h"
 #include "shot.h"
+#include "tts.h"
 #include "ov_layout.inc"
 #include <dwmapi.h>
 #include <limits.h>
@@ -415,10 +416,12 @@ void ocr_picture_hide(void) { job_send(OP_HIDE, NULL, NULL, NULL); }
 #define TIMER_SLOW 2 /* reading takes long enough to say so */
 #define TIMER_STAY 3
 #define TIMER_FADE 4
+#define TIMER_SPEAK 5 /* asking whether the voice has finished */
 #define ID_COPY 10
 #define ID_TABLE 11
 #define ID_MD 13
 #define ID_EDIT 12
+#define ID_SPEAK 14
 
 typedef struct {
     Wire wire;
@@ -430,7 +433,7 @@ typedef struct {
 
 static struct {
     HWND hub;
-    HWND panel, edit, copy, table;
+    HWND panel, edit, copy, table, speak;
     HFONT font;
     HBRUSH white;
     float s;
@@ -448,6 +451,7 @@ static struct {
     PVOID volatile unposted_result; /* one worker, used only when its completion message could not be posted */
     uint64_t panel_generation;
     bool running; /* the reading thread is at work */
+    bool speaking; /* the voice is reading U.plain */
     bool eof;
     LONG input_ended; /* also visible if the pipe thread could not post EOF */
     LONG *pending;   /* this view lives for the helper process, including its reader thread */
@@ -744,10 +748,13 @@ static void panel_layout(void)
 {
     RECT rc;
     GetClientRect(U.panel, &rc);
-    int bh = px(26), by = rc.bottom - px(44) + (px(44) - bh) / 2, cw = px(84), tw = px(72), mw = px(104), gap = px(8);
+    int bh = px(26), by = rc.bottom - px(44) + (px(44) - bh) / 2, cw = px(84), sw = px(64), tw = px(72), mw = px(104),
+        gap = px(8);
     SetWindowPos(U.copy, NULL, rc.right - gap - cw, by, cw, bh, SWP_NOZORDER | SWP_NOACTIVATE);
-    SetWindowPos(U.table, NULL, rc.right - gap - cw - gap - tw, by, tw, bh, SWP_NOZORDER | SWP_NOACTIVATE);
-    SetWindowPos(U.mark, NULL, rc.right - gap - cw - gap - tw - gap - mw, by, mw, bh, SWP_NOZORDER | SWP_NOACTIVATE);
+    SetWindowPos(U.speak, NULL, rc.right - gap - cw - gap - sw, by, sw, bh, SWP_NOZORDER | SWP_NOACTIVATE);
+    SetWindowPos(U.table, NULL, rc.right - gap - cw - gap - sw - gap - tw, by, tw, bh, SWP_NOZORDER | SWP_NOACTIVATE);
+    SetWindowPos(U.mark, NULL, rc.right - gap - cw - gap - sw - gap - tw - gap - mw, by, mw, bh,
+                 SWP_NOZORDER | SWP_NOACTIVATE);
     if (U.edit)
         SetWindowPos(U.edit, NULL, px(10), px(8), rc.right - px(10) - 1, rc.bottom - px(44) - px(8), SWP_NOZORDER | SWP_NOACTIVATE);
 }
@@ -775,7 +782,8 @@ static void panel_paint(HWND h)
         HGDIOBJ old = SelectObject(dc, U.font);
         SetBkMode(dc, TRANSPARENT);
         SetTextColor(dc, RGB(110, 110, 110));
-        RECT r = {px(12), bar.top, rc.right - px(8) - px(84) - (IsWindowVisible(U.table) ? px(8) + px(72) : 0) -
+        RECT r = {px(12), bar.top, rc.right - px(8) - px(84) - (IsWindowVisible(U.speak) ? px(8) + px(64) : 0) -
+                                       (IsWindowVisible(U.table) ? px(8) + px(72) : 0) -
                                        (IsWindowVisible(U.mark) ? px(8) + px(104) : 0) - px(8), bar.bottom};
         DrawTextW(dc, U.status, -1, &r, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS);
         SelectObject(dc, old);
@@ -796,6 +804,11 @@ static void panel_hide(bool by_user)
     U.next_panel = NULL;
     U.panel_generation++;
     KillTimer(U.hub, TIMER_SLOW);
+    KillTimer(U.hub, TIMER_SPEAK);
+    tts_stop();
+    U.speaking = false;
+    if (U.speak)
+        SetWindowTextW(U.speak, T(OCR_SPEAK));
     if (!U.panel || !IsWindowVisible(U.panel))
         return;
     ShowWindow(U.panel, SW_HIDE);
@@ -836,6 +849,28 @@ static void panel_copy(void)
     mem_free(t);
 }
 
+static void panel_speak(void)
+{
+    if (!U.speak || !IsWindowVisible(U.speak) || !IsWindowEnabled(U.speak))
+        return;
+    if (U.speaking) {
+        tts_stop();
+        U.speaking = false;
+        SetWindowTextW(U.speak, T(OCR_SPEAK));
+        return;
+    }
+    if (!U.plain.n)
+        return;
+    if (!tts_speak(U.plain.p)) {
+        N.at.x = (U.at.left + U.at.right) / 2, N.at.y = (U.at.top + U.at.bottom) / 2;
+        notice_show(T(OCR_SPEAK_FAILED), NULL, 3000);
+        return;
+    }
+    U.speaking = true;
+    SetWindowTextW(U.speak, T(OCR_STOP));
+    SetTimer(U.hub, TIMER_SPEAK, 200, NULL);
+}
+
 static LRESULT CALLBACK panel_proc(HWND h, UINT m, WPARAM wp, LPARAM lp)
 {
     switch (m) {
@@ -855,6 +890,8 @@ static LRESULT CALLBACK panel_proc(HWND h, UINT m, WPARAM wp, LPARAM lp)
     case WM_COMMAND:
         if (LOWORD(wp) == ID_COPY) {
             panel_copy();
+        } else if (LOWORD(wp) == ID_SPEAK) {
+            panel_speak();
         } else if (LOWORD(wp) == ID_TABLE || LOWORD(wp) == ID_MD) {
             U.as_table = SendMessageW(U.table, BM_GETCHECK, 0, 0) == BST_CHECKED;
             U.as_md = SendMessageW(U.mark, BM_GETCHECK, 0, 0) == BST_CHECKED;
@@ -867,7 +904,10 @@ static LRESULT CALLBACK panel_proc(HWND h, UINT m, WPARAM wp, LPARAM lp)
         }
         return 0;
     case WM_DESTROY: /* the capture window took it along */
-        U.panel = U.edit = U.copy = U.table = U.mark = NULL;
+        KillTimer(U.hub, TIMER_SPEAK);
+        tts_release();
+        U.speaking = false;
+        U.panel = U.edit = U.copy = U.table = U.mark = U.speak = NULL;
         return 0;
     }
     return DefWindowProcW(h, m, wp, lp);
@@ -881,7 +921,7 @@ static void panel_move(void)
     MONITORINFO mi = {sizeof mi};
     GetMonitorInfoW(MonitorFromRect(sel, MONITOR_DEFAULTTONEAREST), &mi);
     const RECT *mon = &mi.rcMonitor;
-    int gap = px(8), least = px(340), pw = MAXI(U.pw, least), x;
+    int gap = px(8), least = px(412), pw = MAXI(U.pw, least), x;
     int right = mon->right - gap - (sel->right + gap), left = sel->left - gap - (mon->left + gap);
     if (right >= least) {
         pw = MINI(pw, right);
@@ -902,6 +942,9 @@ static void panel_move(void)
 
 static void panel_place(const Wire *w)
 {
+    KillTimer(U.hub, TIMER_SPEAK);
+    tts_stop();
+    U.speaking = false;
     RECT sel = w->at;
     POINT mid = {(sel.left + sel.right) / 2, (sel.top + sel.bottom) / 2};
     float s = dpi_scale_at(mid);
@@ -933,19 +976,27 @@ static void panel_place(const Wire *w)
         DwmSetWindowAttribute(U.panel, 33, &round, sizeof round);
         U.copy = CreateWindowExW(0, L"BUTTON", T(OCR_COPY), WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_DEFPUSHBUTTON, 0, 0, 0, 0, U.panel,
                                  (HMENU)(INT_PTR)ID_COPY, wc.hInstance, NULL);
+        U.speak = CreateWindowExW(0, L"BUTTON", T(OCR_SPEAK), WS_CHILD | WS_TABSTOP | BS_PUSHBUTTON, 0, 0, 0, 0, U.panel,
+                                  (HMENU)(INT_PTR)ID_SPEAK, wc.hInstance, NULL);
         U.table = CreateWindowExW(0, L"BUTTON", T(OCR_TABLE), WS_CHILD | WS_TABSTOP | BS_AUTOCHECKBOX | BS_PUSHLIKE, 0, 0, 0, 0, U.panel,
                                   (HMENU)(INT_PTR)ID_TABLE, wc.hInstance, NULL);
         U.mark = CreateWindowExW(0, L"BUTTON", L"Markdown", WS_CHILD | WS_TABSTOP | BS_AUTOCHECKBOX | BS_PUSHLIKE, 0, 0, 0, 0, U.panel,
                                  (HMENU)(INT_PTR)ID_MD, wc.hInstance, NULL);
         SendMessageW(U.copy, WM_SETFONT, (WPARAM)U.font, 0);
+        SendMessageW(U.speak, WM_SETFONT, (WPARAM)U.font, 0);
         SendMessageW(U.table, WM_SETFONT, (WPARAM)U.font, 0);
         SendMessageW(U.mark, WM_SETFONT, (WPARAM)U.font, 0);
         U.plain.n = U.tab.n = 0;
         U.as_table = false;
         U.status = NULL;
+        U.speaking = false;
+        ShowWindow(U.speak, SW_HIDE);
+        EnableWindow(U.speak, FALSE);
     }
     if (!IsWindowVisible(U.panel))
         U.pw = 0;
+    if (U.speak)
+        SetWindowTextW(U.speak, T(OCR_SPEAK));
     panel_move();
     /* Never offer text from the previous region while a new one is queued. */
     str_free(&U.plain);
@@ -984,6 +1035,9 @@ static void panel_fill(Result *r)
         panel_move();
     }
     EnableWindow(U.copy, U.plain.n > 0);
+    bool can_speak = r->good && U.plain.n > 0;
+    ShowWindow(U.speak, can_speak ? SW_SHOW : SW_HIDE);
+    EnableWindow(U.speak, can_speak);
     panel_status(!r->good ? T(OCR_FAILED) : U.plain.n ? NULL : T(OCR_NONE));
     InvalidateRect(U.panel, NULL, FALSE);
 }
@@ -1098,7 +1152,7 @@ static void job_done(Result *r)
  * counted separately, including ones the pipe's thread has not seen yet. */
 static bool at_work(void)
 {
-    return U.running || U.next_panel || U.next_copy || (U.panel && IsWindowVisible(U.panel)) ||
+    return U.running || U.speaking || U.next_panel || U.next_copy || (U.panel && IsWindowVisible(U.panel)) ||
            (N.hwnd && IsWindowVisible(N.hwnd));
 }
 
@@ -1118,6 +1172,19 @@ static LRESULT CALLBACK hub_proc(HWND h, UINT m, WPARAM wp, LPARAM lp)
         panel_hide(false);
         return 0;
     case WM_TIMER:
+        if (wp == TIMER_SPEAK) {
+            if (!tts_busy()) {
+                KillTimer(h, TIMER_SPEAK);
+                U.speaking = false;
+                if (U.speak)
+                    SetWindowTextW(U.speak, T(OCR_SPEAK));
+                if (tts_failed()) {
+                    N.at.x = (U.at.left + U.at.right) / 2, N.at.y = (U.at.top + U.at.bottom) / 2;
+                    notice_show(T(OCR_SPEAK_FAILED), NULL, 3000);
+                }
+            }
+            return 0;
+        }
         if (wp != TIMER_SLOW) {
             bool ended = !U.eof && InterlockedCompareExchange(&U.input_ended, 0, 0);
             Result *unposted = InterlockedCompareExchangePointer(&U.unposted_result, NULL, NULL);
@@ -1184,6 +1251,10 @@ static DWORD WINAPI pipe_thread(void *arg)
 static int ocr_file(int argc, WCHAR **argv)
 {
     cli_attach_console();
+    bool speak = false;
+    for (int i = 3; i < argc; i++)
+        if (arg_eq(argv[i], L"--speak"))
+            speak = true;
     Img img;
     OcrOut out;
     if (argc < 3 || !image_load(argv[2], &img))
@@ -1203,7 +1274,18 @@ static int ocr_file(int argc, WCHAR **argv)
         str_addn(&text, L"\r\n", 2);
         good = text.n - before == 2 && cli_print(text.p, false);
     }
+    bool spoken = true;
+    if (good && speak) {
+        spoken = tts_speak(text.p);
+        if (spoken)
+            while (tts_busy())
+                Sleep(50);
+        if (!spoken || tts_failed())
+            spoken = false;
+    }
     str_free(&text);
+    if (speak && !spoken)
+        good = false;
     return !good ? EXIT_FAIL : lines ? EXIT_OK : EXIT_NOTHING;
 }
 

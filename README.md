@@ -25,6 +25,8 @@
 
 </div>
 
+> **Fork note (wcz1234):** This repository is a fork of [MrTangLuyao/sniplite](https://github.com/MrTangLuyao/sniplite) (MIT) that adds an optional **read-aloud** feature for recognized text: voice / rate / punctuation preferences, line-break and sentence handling, faster start and instant stop. See [docs/TTS.md](docs/TTS.md) for what changed, [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for licenses, and [docs/CODE_SIGNING.md](docs/CODE_SIGNING.md) for the code signing policy. Thanks to the original author.
+
 ## Features
 
 - **Fast**: press F1 to start a capture

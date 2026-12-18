@@ -1123,6 +1123,14 @@ X(OCR_FAILED, "识别失败", "辨識失敗", "Text recognition failed", "文字
   "Échec de la reconnaissance", "Texterkennung fehlgeschlagen", "Error al reconocer el texto")
 X(OCR_COPY, "复制", "複製", "Copy", "コピー", "복사", "Copier", "Kopieren", "Copiar")
 X(OCR_TABLE, "表格", "表格", "Table", "表", "표", "Tableau", "Tabelle", "Tabla")
+X(OCR_SPEAK, "朗读", "朗讀", "Read aloud", "読み上げ", "읽어 주기", "Lire à voix haute", "Vorlesen",
+  "Leer en voz alta")
+X(OCR_STOP, "停止", "停止", "Stop", "停止", "중지", "Arrêter", "Stopp", "Detener")
+X(OCR_SPEAK_FAILED, "朗读失败：请检查网络连接", "朗讀失敗：請檢查網路連線",
+  "Read aloud failed: check the network connection", "読み上げに失敗しました：ネットワーク接続を確認してください",
+  "읽어 주기에 실패했습니다: 네트워크 연결을 확인하세요",
+  "Échec de la lecture : vérifiez la connexion réseau", "Vorlesen fehlgeschlagen: Netzwerkverbindung prüfen",
+  "Error al leer: compruebe la conexión de red")
 
 /* ---- the long screenshot (scroll.c) ---- */
 X(LONG_EDIT, "编辑长截图", "編輯長截圖", "Edit long screenshot", "長いスクリーンショットを編集",

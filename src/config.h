@@ -8,6 +8,8 @@ enum { REC_FORMAT_MP4, REC_FORMAT_WMV, REC_FORMAT_GIF, REC_FORMAT_COUNT };
 enum { REC_AUD_OFF = 0, REC_AUD_SYS = 1, REC_AUD_MIC = 2, REC_AUD_BOTH = REC_AUD_SYS | REC_AUD_MIC, REC_AUD_COUNT };
 enum { REC_QUALITY_AUTO, REC_QUALITY_SMALL, REC_QUALITY_HIGH, REC_QUALITY_CUSTOM, REC_QUALITY_COUNT };
 enum { REC_MIN_KBPS = 500, REC_MAX_KBPS = 100000 };
+/* Read-aloud (Edge online TTS). Rate is stored as text like "+10%". */
+enum { TTS_RATE_COUNT = 5, TTS_VOICE_CAP = 64, TTS_RATE_CAP = 16 };
 typedef struct {
     int fps, quality, kbps;
 } RecOptions;
@@ -85,7 +87,14 @@ typedef struct {
     WCHAR last_dir[MAX_PATH];         /* the folder of the file last saved through the save dialog */
     WCHAR block_apps[256];            /* no hotkeys while a program of these is in front: file names, | between them */
     uint32_t palette[8];                  /* annotation swatches, in toolbar order (0xRRGGBB) */
+    WCHAR tts_voice[TTS_VOICE_CAP];    /* Edge TTS voice id, e.g. zh-CN-XiaoxiaoNeural */
+    WCHAR tts_rate[TTS_RATE_CAP];      /* Edge rate text: -20% .. +20% */
+    bool tts_punct;                    /* restore punctuation / pauses in OCR text */
 } Config;
+
+extern const WCHAR *const kTtsRates[TTS_RATE_COUNT]; /* -20%, -10%, +0%, +10%, +20% */
+extern const WCHAR *const kTtsVoices[];              /* preset voice ids shown in Preferences */
+extern const int kTtsVoiceCount;
 
 void config_defaults(Config *c);             /* Snipaste-compatible: F1 / F3 / Shift+F3; Shift+F1 quick; for text F4 / Shift+F4 */
 bool config_load(Config *c);                 /* defaults + sniplite.ini if present */

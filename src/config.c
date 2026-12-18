@@ -204,6 +204,9 @@ void config_defaults(Config *c)
     c->rec_click_fx = false;
     c->rec_countdown = 3;
     c->rec_audio = REC_AUD_OFF;
+    lstrcpynW(c->tts_voice, L"zh-CN-XiaoxiaoNeural", COUNTOF(c->tts_voice));
+    lstrcpynW(c->tts_rate, L"+0%", COUNTOF(c->tts_rate));
+    c->tts_punct = true;
 }
 
 void config_path(WCHAR *out, int cap) { ini_path(out, cap); }
@@ -290,6 +293,14 @@ static const WCHAR *const brush_names[] = {L"pen", L"marker"};
 static const WCHAR *const line_patterns[] = {L"solid", L"dashed", L"dotted"};
 static const WCHAR *const arrow_heads[] = {L"tapered", L"uniform"};
 static const WCHAR *const toggle_names[] = {L"off", L"on"};
+
+/* Read-aloud settings. The rate words are fed straight to Edge as SNIPLITE_TTS_RATE. */
+const WCHAR *const kTtsRates[TTS_RATE_COUNT] = {L"-20%", L"-10%", L"+0%", L"+10%", L"+20%"};
+const WCHAR *const kTtsVoices[] = {
+    L"zh-CN-XiaoxiaoNeural", L"zh-CN-YunxiNeural", L"zh-CN-YunjianNeural",
+    L"zh-CN-XiaoyiNeural",  L"zh-CN-liaoning-XiaobeiNeural",
+};
+const int kTtsVoiceCount = COUNTOF(kTtsVoices);
 #define WIDEN_(value) L##value
 #define WIDEN(value) WIDEN_(value)
 #define FLAG(field) {WIDEN(#field), offsetof(Config, field), KEY_BOOL, 0, NULL}
@@ -329,6 +340,9 @@ static const ConfigKey kSettings[] = {
     DIR(last_dir),
     FLAG(rotate),
     FLAG(remember_tools),
+    DIR(tts_voice),
+    DIR(tts_rate),
+    FLAG(tts_punct),
 };
 /* A tool selection only edits its own key, including when another process
  * is saving Preferences. Absent entries use the first item of each group. */
