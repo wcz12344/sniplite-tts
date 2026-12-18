@@ -5,7 +5,7 @@ Free code signing on Windows is provided by [SignPath.io](https://signpath.io/),
 ## Scope
 
 - Project: **sniplite-tts**, a fork of [MrTangLuyao/sniplite](https://github.com/MrTangLuyao/sniplite)
-- Repository: https://github.com/wcz1234/sniplite-tts
+- Repository: https://github.com/wcz12344/sniplite-tts
 - Signed artifact: `sniplite.exe` (Windows x64), the only executable built from this repository's own source.
 
 ## Build and signing flow
@@ -24,9 +24,9 @@ Free code signing on Windows is provided by [SignPath.io](https://signpath.io/),
 
 | Role | Member |
 | --- | --- |
-| Committer | wcz1234 |
-| Reviewer | wcz1234 |
-| Approver | wcz1234 |
+| Committer | wcz12344 |
+| Reviewer | wcz12344 |
+| Approver | wcz12344 |
 
 The maintainer account has multi-factor authentication enabled on GitHub and
 SignPath.io.
